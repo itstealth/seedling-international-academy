@@ -467,7 +467,7 @@ export default function CambridgeInternationalSchoolPage(): React.JSX.Element {
               <span className="hidden h-px w-28 bg-hairline lg:block" />
             </div>
 
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-5 items-stretch">
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4 items-stretch">
               {cambridgePathwayStages.map((stage, index) => (
                 <motion.a
                   href={stage.link}
