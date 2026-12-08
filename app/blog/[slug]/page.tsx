@@ -1,6 +1,7 @@
+import Image from "next/image";
+import { ChevronDown, List, UserRound } from "lucide-react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import HeroWrapper from "@/components/layout/HeroWrapper";
 import fallbackPosts from "@/lib/posts-fallback.json";
 import { getMediaUrl, getPostCategories, stripHtml, formatDate, getPostBySlug, getPosts, type WPPost } from "@/lib/wordpress";
 import AccordionInitializer from "./AccordionInitializer";
@@ -14,17 +15,23 @@ export async function generateStaticParams() {
   }));
 }
 
-const ArrowLeft = ({ size = 16 }: { size?: number }) => (
-  <svg width={size} height={size} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-  </svg>
-);
-
-const ArrowRight = ({ size = 16 }: { size?: number }) => (
-  <svg width={size} height={size} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-    <path strokeLinecap="round" strokeLinejoin="round" d="M17 8l4 4m0 0l-4 4m4-4H3" />
-  </svg>
-);
+function AdmissionsPoster({ secondary = false }: { secondary?: boolean }) {
+  return (
+    <Link
+      href="/admissions"
+      className={secondary ? "sticky top-28 hidden lg:block" : "block"}
+    >
+      <Image
+        src="/assets/img/blog-admissions-2026-27.jpg"
+        alt="Admissions open 2026–27 at Seedling International Academy, Jawahar Nagar, and Seedling Modern International Academy, Durgapura, Jaipur"
+        width={768}
+        height={1024}
+        sizes="(min-width: 1024px) 300px, 320px"
+        className="h-auto w-full rounded-xl shadow-md"
+      />
+    </Link>
+  );
+}
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -40,17 +47,6 @@ export default async function BlogDetailPage({ params }: PageProps) {
   if (!post) {
     notFound();
   }
-
-  // Extract headings
-  const matches = Array.from(post.content.rendered.matchAll(/<h([2-4])[^>]*>(.*?)<\/h\1>/gi));
-  const headings = matches.map((m) => {
-    const text = m[2].replace(/<[^>]*>/g, '');
-    return {
-      level: parseInt(m[1]),
-      text,
-      id: text.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, ''),
-    };
-  });
 
   // Process content
   let content = post.content.rendered;
@@ -71,144 +67,133 @@ export default async function BlogDetailPage({ params }: PageProps) {
   // Remove internal links to WordPress domain
   content = content.replace(/https:\/\/cambridge\.seedlingschools\.com\/cms(?!\/wp-)/g, '');
 
-  // Add IDs to headings for smooth scrolling
-  content = content.replace(/<h([2-4])([^>]*)>(.*?)<\/h\1>/gi, (_, level, attrs, text) => {
-    const id = text.replace(/<[^>]*>/g, '').toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
-    return `<h${level}${attrs} id="${id}">${text}</h${level}>`;
+  const headings: { id: string; level: number; text: string }[] = [];
+  const usedIds = new Set<string>();
+  content = content.replace(/<h([2-4])\b([^>]*)>([\s\S]*?)<\/h\1>/gi, (_, level, attrs, html) => {
+    const text = stripHtml(html).trim();
+    if (!text) return `<h${level}${attrs}>${html}</h${level}>`;
+
+    const existingId = attrs.match(/\sid=(?:"([^"]+)"|'([^']+)')/i);
+    const baseId = existingId?.[1] ?? existingId?.[2] ??
+      (text.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "") || "section");
+    let id = baseId;
+    for (let suffix = 2; usedIds.has(id); suffix++) {
+      id = `${baseId}-${suffix}`;
+    }
+    usedIds.add(id);
+    headings.push({ id, level: Number(level), text });
+
+    const attributes = attrs.replace(/\sid=(?:"[^"]*"|'[^']*'|[^\s>]+)/i, "");
+    return `<h${level}${attributes} id="${id.replace(/"/g, "&quot;")}">${html}</h${level}>`;
   });
 
-  // Build TOC HTML to inject at first heading position
-  if (headings.length > 0) {
-    const tocHtml = `<div class="max-w-5xl mx-auto mb-12"><div class="bg-white/80 backdrop-blur-sm border border-sand/40 rounded-2xl p-6 shadow-sm">
-      <h2 class="text-[10px] font-black uppercase tracking-[0.25em] text-text-light mb-4">In This Article</h2>
-      <nav class="space-y-1">
-        ${headings.map((h) => `
-          <a href="#${h.id}" class="block w-full text-left text-sm font-bold text-[#133844]/70 hover:text-crimson transition-colors py-1.5 ${h.level === 2 ? 'pl-0' : h.level === 3 ? 'pl-5 text-[13px]' : 'pl-10 text-[12px]'}">${h.text}</a>
-        `).join('')}
-      </nav>
-    </div></div>`;
+  const otherPosts = allPosts.filter((candidate) => candidate.id !== post.id);
+  const sharesCategory = (candidate: WPPost) =>
+    candidate.categories.some((category) => post.categories.includes(category));
+  const relatedPosts = [
+    ...otherPosts.filter(sharesCategory),
+    ...otherPosts.filter((candidate) => !sharesCategory(candidate)),
+  ].slice(0, 9);
 
-    const firstH2Index = content.indexOf('<h2');
-    if (firstH2Index > 0) {
-      content = content.slice(0, firstH2Index) + tocHtml + content.slice(firstH2Index);
-    }
-  }
-
-  const relatedPosts = allPosts
-    .filter((p) => p.id !== post.id && p.categories.some((c) => post.categories.includes(c)))
-    .slice(0, 3);
-
+  const title = stripHtml(post.title.rendered);
   const postCategories = getPostCategories(post);
-  const readTime = Math.max(1, Math.ceil(stripHtml(post.content.rendered).split(' ').length / 200));
+  const author = post._embedded?.author?.[0]?.name;
+  const updatedDate = post.modified && formatDate(post.modified);
+  const publishedDate = formatDate(post.date);
+  const readTime = Math.max(1, Math.ceil(stripHtml(post.content.rendered).split(/\s+/).length / 200));
 
   return (
-    <div className="min-h-screen bg-off-white font-dm">
+    <div className="bg-off-white font-dm">
       <AccordionInitializer />
 
-      <HeroWrapper
-        backgroundImage="/assets/img/sps-banner.jpg"
-        title="Blog"
-        headingLevel="p"
-        badge="Stories & Updates"
-        breadcrumbs={[{ label: "Blog" }]}
-      />
+      <div className="mx-auto grid max-w-[1240px] gap-12 px-5 pt-8 pb-14 sm:px-8 sm:pt-12 lg:grid-cols-[minmax(0,2.8fr)_minmax(0,1fr)]">
+        <article className="min-w-0">
+          <header className="mb-8">
+            <h1 className="mb-5 font-playfair text-3xl leading-tight font-bold text-ink sm:text-[2rem] lg:text-[2.25rem]">
+              {title}
+            </h1>
 
-      {/* Back Button */}
-      <div className="pt-32 px-6 max-w-7xl mx-auto">
-        <Link
-          href="/blog"
-          className="inline-flex items-center gap-2 text-[#133844]/60 font-black text-[11px] uppercase tracking-widest hover:text-[#133844] transition-colors"
-        >
-          <ArrowLeft size={14} /> Back to Blog
-        </Link>
-      </div>
-
-      {/* Article Header */}
-      <article className="pt-10 pb-2 px-6 max-w-7xl mx-auto">
-        <header className="max-w-4xl mx-auto text-center mb-16">
-          {/* Categories */}
-          <div className="flex flex-wrap gap-2 justify-center mb-6">
-            {postCategories.map((cat) => (
-              <span
-                key={cat}
-                className="bg-[#133844]/10 text-[#133844] text-[9px] font-black px-4 py-1.5 rounded-full uppercase tracking-widest"
-              >
-                {cat}
-              </span>
-            ))}
-          </div>
-
-          {/* Title */}
-          <h1 className="font-playfair text-4xl md:text-5xl lg:text-6xl font-bold text-ink leading-tight mb-8">
-            {stripHtml(post.title.rendered)}
-          </h1>
-
-          {/* Meta */}
-          <div className="flex items-center justify-center gap-4">
-            <time className="text-text-light text-[11px] font-black uppercase tracking-widest">{formatDate(post.date)}</time>
-            <span className="w-1 h-1 rounded-full bg-sand" />
-            <span className="text-text-light text-[11px] font-black uppercase tracking-widest">{readTime} min read</span>
-          </div>
-        </header>
-
-        {/* Featured Image */}
-        <div className="relative max-w-5xl mx-auto mb-16 rounded-[2rem] overflow-hidden shadow-xl">
-          <img
-            src={getMediaUrl(post)}
-            alt={stripHtml(post.title.rendered)}
-            className="w-full aspect-[16/9] object-cover"
-          />
-        </div>
-
-        {/* Article Content */}
-        <div className="max-w-5xl mx-auto">
-          <div
-            className="font-dm text-[#133844] leading-relaxed [&_h2]:font-playfair [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-[#133844] [&_h2]:mt-12 [&_h2]:mb-5 [&_h2]:pl-4 [&_h2]:border-l-4 [&_h2]:border-crimson [&_h3]:font-playfair [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-[#133844] [&_h3]:mt-8 [&_h3]:mb-4 [&_h4]:font-bold [&_h4]:text-lg [&_h4]:text-[#133844] [&_h4]:mt-6 [&_h4]:mb-3 [&_p]:text-base [&_p]:leading-8 [&_p]:mb-6 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-6 [&_ul]:space-y-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-6 [&_ol]:space-y-2.5 [&_li]:text-base [&_li]:leading-7 [&_a]:text-crimson [&_a]:underline [&_a]:hover:text-crimson-dark [&_blockquote]:border-l-4 [&_blockquote]:border-sand [&_blockquote]:pl-5 [&_blockquote]:py-3 [&_blockquote]:my-6 [&_blockquote]:text-text-light [&_img]:w-full [&_img]:rounded-2xl [&_img]:my-8 [&_img]:shadow-lg [&_figure]:my-8 [&_figcaption]:text-center [&_figcaption]:text-text-light [&_figcaption]:text-sm [&_figcaption]:mt-3 [&_hr]:border-sand/30 [&_hr]:my-10 [&_strong]:font-bold [&_em]:not-italic"
-            dangerouslySetInnerHTML={{ __html: content }}
-          />
-        </div>
-      </article>
-
-      {/* Related Posts */}
-      {relatedPosts.length > 0 && (
-        <section className="pt-8 pb-10 px-6 bg-white border-t border-sand/20">
-          <div className="max-w-7xl mx-auto">
-            <div className="flex items-center gap-4 mb-12">
-              <span className="text-[10px] font-black text-text-light uppercase tracking-[0.3em] whitespace-nowrap">Related Articles</span>
-              <div className="h-px bg-sand/30 flex-1" />
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-              {relatedPosts.map((relatedPost) => (
-                <Link
-                  key={relatedPost.id}
-                  href={`/blog/${relatedPost.slug}`}
-                  className="group flex flex-col bg-red-100 rounded-3xl overflow-hidden border border-red-700 hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-                >
-                  <div className="relative aspect-[16/10] overflow-hidden">
-                    <img
-                      src={getMediaUrl(relatedPost)}
-                      alt={stripHtml(relatedPost.title.rendered)}
-                      className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                    />
-                  </div>
-                  <div className="p-6 flex flex-col flex-1">
-                    <time className="text-text-light text-[10px] font-black uppercase tracking-widest mb-3">
-                      {formatDate(relatedPost.date)}
-                    </time>
-                    <h3 className="font-playfair text-lg font-bold text-ink leading-tight mb-4 group-hover:text-crimson transition-colors duration-300">
-                      {stripHtml(relatedPost.title.rendered)}
-                    </h3>
-                    <div className="inline-flex items-center gap-2 text-navy text-[10px] font-black uppercase tracking-widest group-hover:gap-3 transition-all duration-300 mt-auto">
-                      Read More <ArrowRight size={12} />
-                    </div>
-                  </div>
-                </Link>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-light">
+              {author && (
+                <span className="inline-flex items-center gap-2 font-semibold text-ink">
+                  <span className="grid size-8 place-items-center rounded-full border border-crimson/30 bg-crimson/5 text-crimson">
+                    <UserRound size={16} aria-hidden="true" />
+                  </span>
+                  {author}
+                </span>
+              )}
+              <span>Published <time dateTime={post.date}>{publishedDate}</time></span>
+              {updatedDate && updatedDate !== publishedDate && (
+                <span>Updated <time dateTime={post.modified}>{updatedDate}</time></span>
+              )}
+              <span>{readTime} min read</span>
+              {postCategories.map((category) => (
+                <span key={category} className="rounded-full border border-crimson/20 bg-crimson/5 px-2.5 py-1 text-xs font-semibold text-crimson">
+                  {category}
+                </span>
               ))}
             </div>
-          </div>
-        </section>
-      )}
+          </header>
+
+          {/* WordPress serves featured images from its media library. */}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={getMediaUrl(post)}
+            alt={post._embedded?.["wp:featuredmedia"]?.[0]?.alt_text || title}
+            fetchPriority="high"
+            className="aspect-[16/9] w-full object-cover shadow-md"
+          />
+
+          {headings.length > 0 && (
+            <details className="group my-9 rounded-sm border border-sand">
+              <summary className="flex cursor-pointer list-none items-center gap-2 px-5 py-4 font-bold text-ink [&::-webkit-details-marker]:hidden">
+                <List size={18} className="text-crimson" aria-hidden="true" />
+                Table of Contents
+                <ChevronDown size={18} className="ml-auto group-open:rotate-180" aria-hidden="true" />
+              </summary>
+              <nav aria-label="Table of Contents" className="space-y-1 border-t border-sand/50 px-5 py-3">
+                {headings.map(({ id, level, text }) => (
+                  <a
+                    key={id}
+                    href={`#${encodeURIComponent(id)}`}
+                    className={`block py-1 text-sm text-crimson hover:underline ${level === 4 ? "pl-8" : level === 3 ? "pl-4" : ""}`}
+                  >
+                    {text}
+                  </a>
+                ))}
+              </nav>
+            </details>
+          )}
+
+          <div
+            className="mt-9 font-dm text-[#133844] leading-relaxed [overflow-wrap:anywhere] [&_:is(h2,h3,h4)]:scroll-mt-28 [&_h2]:font-playfair [&_h2]:text-2xl [&_h2]:font-bold [&_h2]:text-[#133844] [&_h2]:mt-12 [&_h2]:mb-5 [&_h2]:pl-4 [&_h2]:border-l-4 [&_h2]:border-crimson [&_h3]:font-playfair [&_h3]:text-xl [&_h3]:font-bold [&_h3]:text-[#133844] [&_h3]:mt-8 [&_h3]:mb-4 [&_h4]:font-bold [&_h4]:text-lg [&_h4]:text-[#133844] [&_h4]:mt-6 [&_h4]:mb-3 [&_p]:text-base [&_p]:leading-8 [&_p]:mb-6 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-6 [&_ul]:space-y-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-6 [&_ol]:space-y-2.5 [&_li]:text-base [&_li]:leading-7 [&_a]:text-crimson [&_a]:underline [&_a]:hover:text-crimson-dark [&_blockquote]:border-l-4 [&_blockquote]:border-sand [&_blockquote]:pl-5 [&_blockquote]:py-3 [&_blockquote]:my-6 [&_blockquote]:text-text-light [&_img]:w-full [&_img]:rounded-2xl [&_img]:my-8 [&_img]:shadow-lg [&_figure]:my-8 [&_figcaption]:text-center [&_figcaption]:text-text-light [&_figcaption]:text-sm [&_figcaption]:mt-3 [&_hr]:border-sand/30 [&_hr]:my-10 [&_strong]:font-bold [&_em]:not-italic"
+            dangerouslySetInnerHTML={{ __html: content }}
+          />
+        </article>
+
+        <aside aria-label="Blog sidebar" className="mx-auto w-full max-w-xs space-y-4 lg:max-w-none">
+          <AdmissionsPoster />
+
+          {relatedPosts.length > 0 && (
+            <nav aria-labelledby="related-blogs" className="rounded-xl border border-hairline bg-sand/20 px-5 py-4">
+              <h2 id="related-blogs" className="border-b-2 border-royal-blue pb-2 font-playfair text-xl font-bold text-ink">
+                Related Blogs
+              </h2>
+              <ul className="mt-2 divide-y divide-sand/60">
+                {relatedPosts.map((relatedPost) => (
+                  <li key={relatedPost.id}>
+                    <Link href={`/blog/${relatedPost.slug}`} className="block py-2.5 text-sm leading-snug text-crimson hover:underline">
+                      {stripHtml(relatedPost.title.rendered)}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          )}
+
+          <AdmissionsPoster secondary />
+        </aside>
+      </div>
     </div>
   );
 }
