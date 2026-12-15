@@ -1,13 +1,18 @@
-const ADMISSIONS_PHONE = "+917413012351";
+"use client";
+
+import { usePathname } from "next/navigation";
 
 export default function MobileActionBar() {
+  const pathname = usePathname();
+  const admissionsPhone = pathname === "/campuses/sia" ? "+917413012351" : "+919587772837";
+
   return (
     <nav
       aria-label="Quick contact actions"
       className="fixed inset-x-0 bottom-0 z-[120] grid grid-cols-3 border-t border-slate-200 bg-white px-1 pb-[env(safe-area-inset-bottom)] shadow-[0_-5px_18px_rgba(15,23,42,0.08)] sm:hidden"
     >
       <a
-        href={`tel:${ADMISSIONS_PHONE}`}
+        href={`tel:${admissionsPhone}`}
         className="flex min-h-16 flex-col items-center justify-center gap-0.5 text-[#0755b5]"
         aria-label="Call Seedling International Academy admissions"
       >
@@ -18,7 +23,7 @@ export default function MobileActionBar() {
       </a>
 
       <a
-        href={`https://wa.me/${ADMISSIONS_PHONE.slice(1)}`}
+        href={`https://wa.me/${admissionsPhone.slice(1)}`}
         target="_blank"
         rel="noopener noreferrer"
         className="flex min-h-16 flex-col items-center justify-center gap-0.5 border-x border-slate-200 text-[#007566]"
