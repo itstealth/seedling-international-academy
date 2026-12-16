@@ -7,6 +7,7 @@ import { Phone, X, ChevronDown, ChevronUp } from "lucide-react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import NpfAdmissionsForm from "@/components/NpfAdmissionsForm";
+import { stickyContactLinks } from "@/lib/sticky-contact";
 
 const navItems = [
   { name: "Home", href: "/" },
@@ -402,6 +403,7 @@ export default function Navbar() {
   const [showInquiryPopup, setShowInquiryPopup] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const pathname = usePathname();
+  const { call, whatsapp } = stickyContactLinks(pathname);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -648,7 +650,7 @@ export default function Navbar() {
       </div>
       <div className="fixed bottom-5 left-5 z-[110] hidden flex-col items-start gap-3 sm:flex">
         <a
-          href="tel:+917413012351"
+          href={call}
           className="group flex h-12 w-12 items-center justify-start gap-3 overflow-hidden rounded-full border border-white/10 bg-[#133844] px-4 text-white shadow-xl transition-[width,background-color] duration-300 hover:w-[132px] hover:bg-navy"
           aria-label="Call Seedling International Academy"
         >
@@ -657,7 +659,7 @@ export default function Navbar() {
         </a>
 
         <a
-          href="https://wa.me/917413012351"
+          href={whatsapp}
           target="_blank"
           rel="noopener noreferrer"
           className="group flex h-12 w-12 items-center justify-start gap-3 overflow-hidden rounded-full bg-[#25D366] px-4 text-white shadow-xl transition-[width,background-color] duration-300 hover:w-[152px] hover:bg-[#1ebe5d]"
