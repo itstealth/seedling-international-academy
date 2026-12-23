@@ -467,7 +467,7 @@ export default function Navbar() {
                     alt="Seedling International Academy"
                     width={402}
                     height={114}
-                    className="h-7 sm:h-9 md:h-10 w-auto object-contain"
+                    className="h-10 sm:h-12 md:h-14 w-auto object-contain"
                     priority
                   />
                   {/* Cambridge shield divider */}
@@ -478,7 +478,7 @@ export default function Navbar() {
                     alt="Cambridge Shield Logo"
                     width={50}
                     height={50}
-                    className="h-8 sm:h-10 md:h-11 w-auto object-contain"
+                    className="h-10 sm:h-12 md:h-14 w-auto object-contain"
                     priority
                   />
                   <div className="h-6 w-px bg-ink/15 hidden sm:block" />
@@ -488,7 +488,7 @@ export default function Navbar() {
                     alt="Seedling Modern International Academy"
                     width={402}
                     height={114}
-                    className="h-7 sm:h-9 md:h-10 w-auto object-contain"
+                    className="h-10 sm:h-12 md:h-14 w-auto object-contain"
                     priority
                   />
                 </Link>
