@@ -463,7 +463,7 @@ export default function Navbar() {
                   {/* SIA LOGO — full lockup, identical 1550x380 canvas to the SMIA logo
                       so one shared height class renders both at matching scale. */}
                   <Image
-                    src="/Logo%2003%20(1).png"
+                    src="/Logo_SIA_Christmas.png"
                     alt="Seedling International Academy"
                     width={402}
                     height={114}
@@ -484,7 +484,7 @@ export default function Navbar() {
                   <div className="h-6 w-px bg-ink/15 hidden sm:block" />
                   {/* SMIA LOGO — full lockup, same canvas + height class as SIA */}
                   <Image
-                    src="/Logo%2004.png"
+                    src="/Logo_SMIA_Christmas.png"
                     alt="Seedling Modern International Academy"
                     width={402}
                     height={114}
